@@ -1,10 +1,9 @@
 ---
 name: open-code-review-plus
 description: >
-  使用二次开发增强版 open-code-review (`ocr`) CLI 执行 AI 代码审查、全仓扫描与离线 HTML 报告生成。
-  本 skill 作为原版 open-code-review 的完整增强替代版，覆盖工作区/单次提交/分支差异审查 (`ocr review`)、
-  全仓/目录扫描 (`ocr scan`)、自定义规则 (`--rule`)、团队只读知识库按需检索 (`--knowledge-dir`)、
-  背景文档 (`--background-file`) 以及单仓/多仓联合离线 HTML 报告生成 (`--report` + `ocr report`)。
+  使用 `ocr` CLI 对 Git 变更或仓库文件执行 AI 代码审查，并可结合只读知识库生成单仓或多仓离线 HTML 审查报告。
+  适用于用户要求审查代码、审查 PR/分支差异、审查工作区改动、审查指定 commit、全仓扫描或生成代码审查 HTML 报告的场景，
+  可输出行级审查意见并在用户明确要求时自动应用修复。
 license: Apache-2.0
 metadata:
   author: open-code-review-contributors
@@ -13,7 +12,7 @@ metadata:
 
 # Open Code Review Plus
 
-本 skill 用于指导 AI 代理调用增强版 `ocr` CLI 完成代码审查与报告交付，涵盖基础 diff 审查、全仓扫描、团队知识库按需检索以及结构化离线 HTML 报告生成。
+本 skill 用于指导 AI 代理调用 `ocr` CLI 完成代码审查与离线报告生成，涵盖 diff 审查、全仓扫描、知识库按需检索以及单仓/多仓 HTML 报告输出。
 
 ---
 
@@ -24,13 +23,13 @@ metadata:
 1. **业务背景（推荐）**：分析待审查的提交、分支或改动，提炼简明业务背景，通过 `--background`（行内文本）或 `--background-file`（Markdown 文件，优先级高于 `--background`）传入。
    - `--background-file` 建议控制在 **2000 字符以内**（超过 2000 会告警，超过 8000 会中止）。
    - 长篇项目规范与框架文档不要塞进背景文件，应放入知识库目录，并在背景文件里简明引导模型按需查阅。
-2. **只读知识库（`--knowledge-dir`，二次开发核心能力）**：
+2. **只读知识库（`--knowledge-dir`）**：
    - 当项目有内部框架文档、开发规范、自定义审查规则时，通过 `--knowledge-dir <知识库目录绝对路径>` 挂载（只读参考，不计入待审代码）。
    - 多技术栈项目（如前端与后端）应分别挂载各自独立的知识库目录，避免无关文档干扰检索。
 
 ### 第 2 步：执行审查或全量扫描
 
-直接调用 `ocr` 执行审查（默认环境已具备增强版 `ocr` CLI）。需要 AI 读取精简结果时使用 `--audience agent`；人工终端实时查看进度使用默认 `human`。
+直接调用 `ocr` 执行审查。需要 AI 读取精简结果时使用 `--audience agent`；人工终端实时查看进度使用默认 `human`。
 
 ```bash
 # 基本 diff 审查（AI 代理调用推荐加 --audience agent）
@@ -64,14 +63,15 @@ ocr review \
 - `--timeout <分钟>`：每轮任务超时预算（默认 15 分钟；`--effort low|medium|high` 分别对应不同轮数）。
 - `--exclude '<patterns>'`：逗号分隔的 gitignore 风格排除模式，与 `rule.json` 排除项合并。
 
-### 第 3 步：生成离线 HTML 报告（二次开发核心能力）
+### 第 3 步：生成离线 HTML 报告
 
 基于 `ocr review --report` 产出的报告材料 JSON，使用 `ocr report` 生成单文件、零依赖、可离线浏览器打开的中文 HTML 报告：
 
 ```bash
-# 单仓离线 HTML 报告
+# 单仓离线 HTML 报告（--template 默认为 review-summary）
 ocr report \
   --input <项目材料.json> \
+  --template review-summary \
   --output <输出报告.html>
 
 # 多仓联合离线 HTML 报告（如前后端分支审查合并汇报）
@@ -82,6 +82,7 @@ ocr report \
 ```
 
 **关键行为说明：**
+- **模板指定（`--template`）**：支持通过 `--template <模板名>` 选择报告模板，当前默认内置 `review-summary`（后续可扩展其他受众模板；传未注册模板名会报错）。
 - **防误覆盖**：若 `--output` 目标文件已存在，命令会直接报错退出，防止覆盖已有成果；重跑或演示时请使用新文件名或临时目录。
 - **大材料自动混合渲染**：当合并问题数 > 100 或总输入体积 > 256 KB 时，自动切换为「AI 生成执行摘要与核心风险研判 + 程序确定性渲染全量交互式明细」，避免爆上下文，支持离线按项目/严重等级/类别/提交人筛选、搜索与分页。
 - 建议输出文件采用简洁的 `项目_日期_分支` 命名，例如 `jk_20261209_dev1129-1206.json`、`jk-all_20261209_dev1129-1206.html`。
