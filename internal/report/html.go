@@ -15,7 +15,7 @@ import (
 	"golang.org/x/net/html"
 )
 
-const MaxHTMLDocumentBytes = 4 << 20
+const MaxHTMLDocumentBytes = 20 << 20
 const reportHTMLStyles = `
 * { box-sizing: border-box; }
 body { max-width: 76rem; margin: 0 auto; padding: 1.5rem; background: #fff; color: #202a33; font-family: system-ui, sans-serif; line-height: 1.55; }

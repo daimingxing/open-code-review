@@ -341,9 +341,31 @@ func materialLimitations(
 	for _, entry := range sectionsByName {
 		add("sections."+entry.name, entry.section.Status, entry.section.Reason)
 	}
+	type findingLimitationKey struct {
+		field  string
+		status report.Status
+		reason string
+	}
+	findingLimitationOrder := make([]findingLimitationKey, 0)
+	findingLimitationCounts := make(map[findingLimitationKey]int)
+	recordFindingLimitation := func(field string, status report.Status, reason string) {
+		if status == report.StatusProvided {
+			return
+		}
+		key := findingLimitationKey{field: field, status: status, reason: reason}
+		if _, exists := findingLimitationCounts[key]; !exists {
+			findingLimitationOrder = append(findingLimitationOrder, key)
+		}
+		findingLimitationCounts[key]++
+	}
 	for _, finding := range findings {
-		add("findings."+finding.ID+".evidence", finding.Evidence.Status, finding.Evidence.Reason)
-		add("findings."+finding.ID+".recommendation", finding.Recommendation.Status, finding.Recommendation.Reason)
+		recordFindingLimitation("evidence", finding.Evidence.Status, finding.Evidence.Reason)
+		recordFindingLimitation("recommendation", finding.Recommendation.Status, finding.Recommendation.Reason)
+	}
+	for _, key := range findingLimitationOrder {
+		count := findingLimitationCounts[key]
+		reason := fmt.Sprintf("%d 条问题的%s", count, key.reason) // allow-non-english: report JSON requires Chinese limitation reasons
+		add("findings."+key.field, key.status, reason)
 	}
 	for index, failure := range toolFailures {
 		reason := fmt.Sprintf("OCR 工具 %q 调用失败；为避免复制原始参数与响应，错误详情未写入材料", failure.ToolName) // allow-non-english: report JSON requires Chinese limitation reasons

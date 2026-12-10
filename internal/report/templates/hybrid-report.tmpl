@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{.Title}}</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --border: #e2e8f0;
+      --text: #1e293b;
+      --muted: #64748b;
+      --primary: #0f766e;
+      --primary-soft: #f0fdfa;
+      --crit: #dc2626;
+      --crit-bg: #fef2f2;
+      --high: #ea580c;
+      --high-bg: #fff7ed;
+      --med: #d97706;
+      --med-bg: #fffbeb;
+      --low: #2563eb;
+      --low-bg: #eff6ff;
+      --ok: #15803d;
+      --ok-bg: #f0fdf4;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+      --radius: 10px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      line-height: 1.6;
+      font-size: 14px;
+    }
+    .container { max-width: 1280px; margin: 0 auto; padding: 24px 20px 64px; }
+    .hero {
+      background: linear-gradient(135deg, #0f172a 0%, #134e4a 100%);
+      color: #f8fafc;
+      border-radius: 14px;
+      padding: 28px 32px;
+      margin-bottom: 24px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14);
+    }
+    .hero h1 { margin: 0 0 8px; font-size: 24px; font-weight: 700; letter-spacing: 0.2px; }
+    .hero-meta { display: flex; flex-wrap: wrap; gap: 16px; font-size: 13px; color: #cbd5e1; margin-top: 8px; }
+    .hero-meta span { background: rgba(255,255,255,0.1); padding: 4px 10px; border-radius: 999px; }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      box-shadow: var(--shadow);
+    }
+    .kpi-label { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; }
+    .kpi-value { font-size: 26px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
+    .kpi-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px 24px;
+      margin-bottom: 20px;
+      box-shadow: var(--shadow);
+    }
+    .section h2 {
+      margin: 0 0 16px;
+      font-size: 17px;
+      font-weight: 700;
+      color: #0f172a;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .section h3 { margin: 16px 0 10px; font-size: 15px; color: #0f172a; }
+    .summary-box {
+      background: var(--primary-soft);
+      border-left: 4px solid var(--primary);
+      padding: 14px 18px;
+      border-radius: 6px;
+      font-size: 14.5px;
+      margin-bottom: 16px;
+    }
+    .theme-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 14px;
+      margin-top: 12px;
+    }
+    .theme-card {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px 16px;
+      background: var(--surface-alt);
+    }
+    .theme-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+    .theme-title { font-weight: 700; font-size: 14px; }
+    .theme-desc { font-size: 13px; color: #334155; margin: 0 0 8px; }
+    .theme-action { font-size: 12.5px; color: var(--primary); background: #fff; border: 1px dashed #99f6e4; padding: 6px 10px; border-radius: 6px; }
+    .list-clean { margin: 8px 0 0; padding-left: 20px; }
+    .list-clean li { margin: 6px 0; color: #334155; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { background: var(--surface-alt); font-weight: 600; color: #475569; white-space: nowrap; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .sev-critical { color: var(--crit); background: var(--crit-bg); border: 1px solid #fecaca; }
+    .sev-high { color: var(--high); background: var(--high-bg); border: 1px solid #fed7aa; }
+    .sev-medium { color: var(--med); background: var(--med-bg); border: 1px solid #fde68a; }
+    .sev-low { color: var(--low); background: var(--low-bg); border: 1px solid #bfdbfe; }
+    .sev-other { color: var(--muted); background: #f1f5f9; border: 1px solid var(--border); }
+    .status-complete { color: var(--ok); background: var(--ok-bg); border: 1px solid #bbf7d0; }
+    .status-partial { color: var(--med); background: var(--med-bg); border: 1px solid #fde68a; }
+    .status-failed { color: var(--crit); background: var(--crit-bg); border: 1px solid #fecaca; }
+    .kb-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+    .kb-chip {
+      background: #f1f5f9;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-size: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      color: #334155;
+    }
+    .kb-chip strong { color: var(--primary); margin-left: 4px; }
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 16px;
+      padding: 12px 14px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      align-items: center;
+    }
+    .filters select, .filters input {
+      padding: 7px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font-size: 13px;
+      background: #fff;
+      color: var(--text);
+    }
+    .filters input { flex: 1; min-width: 220px; }
+    .filter-count { font-size: 13px; color: var(--muted); margin-left: auto; font-weight: 600; }
+    .finding-card {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px 16px;
+      margin-bottom: 12px;
+      background: #fff;
+    }
+    .finding-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .finding-path {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 13px;
+      font-weight: 600;
+      color: #0f172a;
+      word-break: break-all;
+    }
+    .finding-unit {
+      font-size: 12px;
+      color: #0f766e;
+      background: #f0fdfa;
+      border: 1px solid #99f6e4;
+      padding: 1px 8px;
+      border-radius: 4px;
+      font-weight: 600;
+    }
+    .finding-committer { font-size: 12px; color: var(--muted); margin-left: auto; }
+    .finding-body { font-size: 13.5px; color: #1e293b; white-space: pre-wrap; word-break: break-word; }
+    details { margin-top: 8px; }
+    summary { cursor: pointer; font-size: 12.5px; color: var(--primary); font-weight: 600; }
+    pre {
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 10px 12px;
+      border-radius: 6px;
+      overflow-x: auto;
+      font-size: 12px;
+      line-height: 1.5;
+      margin: 6px 0 0;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .pager {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      margin-top: 16px;
+    }
+    .pager button {
+      padding: 6px 14px;
+      border: 1px solid #cbd5e1;
+      background: #fff;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    .pager button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .empty-tip { text-align: center; color: var(--muted); padding: 28px; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; }
+    @media print {
+      body { background: #fff; }
+      .filters, .pager { display: none !important; }
+      .section, .hero, .kpi-card { box-shadow: none; break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="hero">
+      <h1>{{.Title}}</h1>
+      <div class="hero-meta">
+        <span>审查单元：{{.UnitCount}} 个</span>
+        <span>生成时间：{{.GeneratedAt}}</span>
+        <span>文件覆盖：{{.TotalCompleted}} / {{.TotalSelected}}（{{.CoveragePercent}}）</span>
+        <span>知识库查阅：{{.TotalKnowledgeAccesses}} 次（{{.TotalKnowledgeDocs}} 份文档）</span>
+      </div>
+    </header>
+
+    <section class="kpi-grid" aria-label="核心指标">
+      <div class="kpi-card">
+        <div class="kpi-label">问题总数</div>
+        <div class="kpi-value">{{.TotalFindings}}</div>
+        <div class="kpi-sub">跨单元合计（未跨仓去重）</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">严重 (Critical)</div>
+        <div class="kpi-value" style="color:var(--crit)">{{.CriticalCount}}</div>
+        <div class="kpi-sub">建议上线前优先阻断修复</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">高危 (High)</div>
+        <div class="kpi-value" style="color:var(--high)">{{.HighCount}}</div>
+        <div class="kpi-sub">核心逻辑 / 数据 / 安全风险</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">中危 (Medium)</div>
+        <div class="kpi-value" style="color:var(--med)">{{.MediumCount}}</div>
+        <div class="kpi-sub">建议迭代内修复</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">低危 (Low)</div>
+        <div class="kpi-value" style="color:var(--low)">{{.LowCount}}</div>
+        <div class="kpi-sub">维护与可读性改进</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">审查覆盖率</div>
+        <div class="kpi-value" style="color:var(--primary)">{{.CoveragePercent}}</div>
+        <div class="kpi-sub">完成 {{.TotalCompleted}} / 选中 {{.TotalSelected}}，失败 {{.TotalFailed}}</div>
+      </div>
+    </section>
+
+    <section class="section">
+      <h2>一、AI 执行摘要与核心风险研判</h2>
+      {{if .Analysis.ExecutiveSummary}}
+      <div class="summary-box">{{.Analysis.ExecutiveSummary}}</div>
+      {{end}}
+
+      {{if .Analysis.UnitSummaries}}
+      <h3>各项目单元结论</h3>
+      <ul class="list-clean">
+        {{range .Analysis.UnitSummaries}}
+        <li>
+          <strong>{{.UnitName}}</strong>：{{.Conclusion}}
+          {{if .Highlights}}
+          <ul class="list-clean">
+            {{range .Highlights}}<li>{{.}}</li>{{end}}
+          </ul>
+          {{end}}
+        </li>
+        {{end}}
+      </ul>
+      {{end}}
+
+      {{if .Analysis.KeyRiskThemes}}
+      <h3>共性核心风险主题</h3>
+      <div class="theme-grid">
+        {{range .Analysis.KeyRiskThemes}}
+        <div class="theme-card">
+          <div class="theme-head">
+            <span class="theme-title">{{.Title}}</span>
+            <span class="badge sev-{{.SeverityClass}}">{{.SeverityLabel}}</span>
+          </div>
+          <p class="theme-desc">{{.Description}}</p>
+          {{if .Action}}<div class="theme-action">整改建议：{{.Action}}</div>{{end}}
+        </div>
+        {{end}}
+      </div>
+      {{end}}
+
+      {{if .Analysis.GovernanceRecommendations}}
+      <h3>团队治理与后续建议</h3>
+      <ul class="list-clean">
+        {{range .Analysis.GovernanceRecommendations}}<li>{{.}}</li>{{end}}
+      </ul>
+      {{end}}
+    </section>
+
+    <section class="section">
+      <h2>二、审查单元与质量覆盖总览</h2>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>项目 / 审查单元</th>
+              <th>审查范围</th>
+              <th>状态</th>
+              <th>文件覆盖</th>
+              <th>Critical</th>
+              <th>High</th>
+              <th>Medium</th>
+              <th>Low</th>
+              <th>问题小计</th>
+              <th>审查耗时</th>
+              <th>模型</th>
+            </tr>
+          </thead>
+          <tbody>
+            {{range .Units}}
+            <tr>
+              <td><strong>{{.Name}}</strong></td>
+              <td class="mono">{{.ScopeLabel}}</td>
+              <td><span class="badge status-{{.StatusClass}}">{{.StatusLabel}}</span></td>
+              <td>{{.Completed}} / {{.Selected}}（{{.CoveragePercent}}）{{if gt .Failed 0}}<br/><span style="color:var(--crit);font-size:12px;">失败 {{.Failed}}</span>{{end}}</td>
+              <td>{{.Critical}}</td>
+              <td>{{.High}}</td>
+              <td>{{.Medium}}</td>
+              <td>{{.Low}}</td>
+              <td><strong>{{.FindingCount}}</strong></td>
+              <td>{{.ElapsedLabel}}</td>
+              <td class="mono">{{.Model}}</td>
+            </tr>
+            {{end}}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="section">
+      <h2>三、知识库按需检索与应用情况</h2>
+      {{range .Units}}
+      <div style="margin-bottom: 16px;">
+        <h3 style="margin-top:0;">{{.Name}} — {{.Knowledge.StatusLabel}}</h3>
+        <div style="font-size:13px;color:var(--muted);">
+          目录：<span class="mono">{{.Knowledge.DirectoryLabel}}</span> ｜ 查阅次数：<strong>{{.Knowledge.TotalAccesses}}</strong> ｜ 已读文档：<strong>{{len .Knowledge.Documents}}</strong> 份{{if gt .Knowledge.FailureCount 0}} ｜ <span style="color:var(--crit);">异常/变更：{{.Knowledge.FailureCount}}</span>{{end}}
+        </div>
+        {{if .Knowledge.Documents}}
+        <div class="kb-chips">
+          {{range .Knowledge.Documents}}
+          <span class="kb-chip">{{.Path}}<strong>×{{.ReadCount}}</strong></span>
+          {{end}}
+        </div>
+        {{else}}
+        <p style="color:var(--muted);font-size:13px;">{{.Knowledge.Note}}</p>
+        {{end}}
+      </div>
+      {{end}}
+    </section>
+
+    <section class="section">
+      <h2>
+        <span>四、全部审查问题明细</span>
+        <span style="font-size:13px;font-weight:500;color:var(--muted);">共 {{.TotalFindings}} 条（支持离线筛选、搜索与分页）</span>
+      </h2>
+      <div class="filters">
+        <select id="f-unit" aria-label="按项目筛选">
+          <option value="">全部项目</option>
+          {{range .Units}}<option value="{{.Name}}">{{.Name}}（{{.FindingCount}}）</option>{{end}}
+        </select>
+        <select id="f-sev" aria-label="按严重等级筛选">
+          <option value="">全部严重等级</option>
+          <option value="critical">严重 (Critical)</option>
+          <option value="high">高危 (High)</option>
+          <option value="medium">中危 (Medium)</option>
+          <option value="low">低危 (Low)</option>
+        </select>
+        <select id="f-cat" aria-label="按类别筛选">
+          <option value="">全部类别</option>
+        </select>
+        <select id="f-author" aria-label="按提交人筛选">
+          <option value="">全部提交人</option>
+        </select>
+        <input id="f-search" type="search" placeholder="搜索文件路径、问题描述、提交人..." />
+        <span id="f-count" class="filter-count"></span>
+      </div>
+      <div id="findings-list"></div>
+      <div id="findings-pager" class="pager"></div>
+    </section>
+
+    <section class="section">
+      <h2>五、未完成 / 超时文件说明</h2>
+      {{if .FailedFiles}}
+      <p style="color:var(--muted);margin-top:0;">以下文件在审查过程中因超时或异常未能完成，未计入已完成覆盖率（共 {{len .FailedFiles}} 个）：</p>
+      <table>
+        <thead>
+          <tr><th>项目</th><th>文件路径</th><th>失败原因</th></tr>
+        </thead>
+        <tbody>
+          {{range .FailedFiles}}
+          <tr>
+            <td><strong>{{.UnitName}}</strong></td>
+            <td class="mono">{{.Path}}</td>
+            <td>{{.Reason}}</td>
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
+      {{else}}
+      <p style="color:var(--muted);margin:0;">本次审查所有入选文件均已完成，无未完成或超时项。</p>
+      {{end}}
+    </section>
+  </div>
+
+  <script id="ocr-findings-data" type="application/json">{{.FindingsJSON}}</script>
+  <script>
+    (function () {
+      const raw = document.getElementById('ocr-findings-data').textContent || '[]';
+      const findings = JSON.parse(raw);
+      const PAGE_SIZE = 30;
+      let page = 1;
+
+      const elUnit = document.getElementById('f-unit');
+      const elSev = document.getElementById('f-sev');
+      const elCat = document.getElementById('f-cat');
+      const elAuthor = document.getElementById('f-author');
+      const elSearch = document.getElementById('f-search');
+      const elCount = document.getElementById('f-count');
+      const elList = document.getElementById('findings-list');
+      const elPager = document.getElementById('findings-pager');
+
+      const cats = Array.from(new Set(findings.map(f => f.category).filter(Boolean))).sort();
+      cats.forEach(c => {
+        const opt = document.createElement('option');
+        opt.value = c;
+        opt.textContent = c;
+        elCat.appendChild(opt);
+      });
+      const authors = Array.from(new Set(findings.flatMap(f => f.committers || []).filter(Boolean))).sort();
+      authors.forEach(a => {
+        const opt = document.createElement('option');
+        opt.value = a;
+        opt.textContent = a;
+        elAuthor.appendChild(opt);
+      });
+
+      function esc(s) {
+        return String(s || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function sevLabel(s) {
+        switch (s) {
+          case 'critical': return '严重';
+          case 'high': return '高危';
+          case 'medium': return '中危';
+          case 'low': return '低危';
+          default: return s || '未定级';
+        }
+      }
+
+      function sevClass(s) {
+        return ['critical', 'high', 'medium', 'low'].includes(s) ? 'sev-' + s : 'sev-other';
+      }
+
+      function filtered() {
+        const u = elUnit.value;
+        const s = elSev.value;
+        const c = elCat.value;
+        const a = elAuthor.value;
+        const q = elSearch.value.trim().toLowerCase();
+        return findings.filter(f => {
+          if (u && f.unit !== u) return false;
+          if (s && f.severity !== s) return false;
+          if (c && f.category !== c) return false;
+          if (a && !(f.committers || []).includes(a)) return false;
+          if (q) {
+            const hay = (f.path + ' ' + f.summary + ' ' + f.category + ' ' + (f.committers || []).join(' ') + ' ' + f.evidence).toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+      }
+
+      function render() {
+        const list = filtered();
+        const totalPages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
+        if (page > totalPages) page = totalPages;
+        const start = (page - 1) * PAGE_SIZE;
+        const slice = list.slice(start, start + PAGE_SIZE);
+
+        elCount.textContent = '命中 ' + list.length + ' / ' + findings.length + ' 条';
+
+        if (slice.length === 0) {
+          elList.innerHTML = '<div class="empty-tip">当前筛选条件下没有匹配的问题记录。</div>';
+          elPager.innerHTML = '';
+          return;
+        }
+
+        elList.innerHTML = slice.map(f => {
+          const loc = f.end_line && f.end_line !== f.start_line
+            ? f.path + ':' + f.start_line + '-' + f.end_line
+            : (f.start_line ? f.path + ':' + f.start_line : f.path);
+          const committers = (f.committers && f.committers.length) ? f.committers.join(', ') : '未确定';
+          let extra = '';
+          if (f.evidence || f.recommendation) {
+            extra = '<details><summary>展开代码上下文与建议</summary>';
+            if (f.evidence) extra += '<pre>' + esc(f.evidence) + '</pre>';
+            if (f.recommendation) extra += '<pre>' + esc(f.recommendation) + '</pre>';
+            extra += '</details>';
+          }
+          return '<article class="finding-card">' +
+            '<div class="finding-head">' +
+              '<span class="badge ' + sevClass(f.severity) + '">' + esc(sevLabel(f.severity)) + '</span>' +
+              (f.category ? '<span class="badge sev-other">' + esc(f.category) + '</span>' : '') +
+              '<span class="finding-unit">' + esc(f.unit) + '</span>' +
+              '<span class="finding-path">' + esc(loc) + '</span>' +
+              '<span class="finding-committer">提交人：' + esc(committers) + '</span>' +
+            '</div>' +
+            '<div class="finding-body">' + esc(f.summary) + '</div>' +
+            extra +
+          '</article>';
+        }).join('');
+
+        elPager.innerHTML = '';
+        if (totalPages > 1) {
+          const prev = document.createElement('button');
+          prev.textContent = '上一页';
+          prev.disabled = page <= 1;
+          prev.onclick = () => { page--; render(); elList.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+
+          const info = document.createElement('span');
+          info.textContent = '第 ' + page + ' / ' + totalPages + ' 页';
+
+          const next = document.createElement('button');
+          next.textContent = '下一页';
+          next.disabled = page >= totalPages;
+          next.onclick = () => { page++; render(); elList.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+
+          elPager.append(prev, info, next);
+        }
+      }
+
+      [elUnit, elSev, elCat, elAuthor].forEach(el => el.addEventListener('change', () => { page = 1; render(); }));
+      elSearch.addEventListener('input', () => { page = 1; render(); });
+      render();
+    })();
+  </script>
+</body>
+</html>

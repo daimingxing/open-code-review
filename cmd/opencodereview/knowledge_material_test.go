@@ -83,14 +83,19 @@ func TestKnowledgeMaterialCLIReadFailureChangeAndResume(t *testing.T) {
 			if section.Status != report.StatusFailed || section.Reason == "" {
 				t.Fatalf("missing limitation: %+v", section)
 			}
-			var data struct {
-				Accesses    []knowledge.Access `json:"accesses"`
-				Application string             `json:"application_status"`
-			}
+			var data knowledgeMaterialData
 			if err := json.Unmarshal(section.Data, &data); err != nil {
 				t.Fatal(err)
 			}
-			if len(data.Accesses) != 2 || data.Accesses[0].Status != "failed" || !data.Accesses[1].Partial || data.Accesses[1].StartLine != 2 || data.Accesses[1].EndLine != 2 || data.Accesses[1].SHA256 == "" || data.Application != "not_verified" || data.Accesses[1].Changed != changed {
+			wantFailures := 1
+			if changed {
+				wantFailures = 2
+			}
+			if data.Summary.TotalAccesses != 2 || data.Summary.ReadCount != 1 || data.Summary.FailureCount != 1 ||
+				len(data.Documents) != 1 || data.Documents[0].Path != "contract.md" || data.Documents[0].ReadCount != 1 ||
+				!data.Documents[0].Partial || data.Documents[0].SHA256 == "" || data.Documents[0].Changed != changed ||
+				len(data.Failures) != wantFailures || data.Failures[0].Path != "missing.md" || data.Failures[0].Status != "failed" ||
+				data.ApplicationStatus != "not_verified" {
 				t.Fatalf("incorrect source facts: %+v", data)
 			}
 			if changed {
@@ -108,11 +113,13 @@ func TestKnowledgeMaterialCLIReadFailureChangeAndResume(t *testing.T) {
 				t.Fatalf("resume report: %v %s", err, stderr)
 			}
 			resumed := readMaterial(resumedPath)
-			if err := json.Unmarshal(resumed.Sections.KnowledgeSources.Data, &data); err != nil {
+			var resumedData knowledgeMaterialData
+			if err := json.Unmarshal(resumed.Sections.KnowledgeSources.Data, &resumedData); err != nil {
 				t.Fatal(err)
 			}
-			if len(data.Accesses) != 2 || !data.Accesses[0].Inherited || !data.Accesses[1].Inherited || rounds.Load() != 3 {
-				t.Fatalf("lost/repeated source reads on resume: %+v rounds=%d", data, rounds.Load())
+			if resumedData.Summary.InheritedCount != 2 || len(resumedData.Documents) != 1 || !resumedData.Documents[0].Inherited ||
+				len(resumedData.Failures) != 1 || !resumedData.Failures[0].Inherited || rounds.Load() != 3 {
+				t.Fatalf("lost/repeated source reads on resume: %+v rounds=%d", resumedData, rounds.Load())
 			}
 		})
 	}
@@ -133,5 +140,58 @@ func TestKnowledgeMaterialDistinguishesConfigurationAndLookup(t *testing.T) {
 	section := nativeKnowledgeSection(base)
 	if section.Status != report.StatusProvided || !strings.Contains(string(section.Data), `"reading_status":"not_read"`) {
 		t.Fatalf("lookup is not a document read: %+v", section)
+	}
+}
+
+func TestKnowledgeMaterialAggregatesRepeatedReads(t *testing.T) {
+	dir := t.TempDir()
+	base, err := knowledge.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	docA := filepath.Join(dir, "rules.md")
+	docB := filepath.Join(dir, "sub", "guide.md")
+	if err := os.MkdirAll(filepath.Dir(docB), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(docA, []byte("rule content\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(docB, []byte("guide content\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	infoA, err := os.Stat(docA)
+	if err != nil {
+		t.Fatal(err)
+	}
+	infoB, err := os.Stat(docB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	base.Record(knowledge.Access{Operation: "file_find", Path: dir, Status: "listed"})
+	base.Record(knowledge.Access{Operation: "code_search", Path: dir, Status: "searched"})
+	base.Record(knowledge.Access{Operation: "file_read", Path: docA, Status: "read", Partial: true, SHA256: "sha-a1", Size: infoA.Size(), Modified: infoA.ModTime().UnixNano()})
+	base.Record(knowledge.Access{Operation: "file_read", Path: docA, Status: "read", Partial: false, SHA256: "sha-a2", Size: infoA.Size(), Modified: infoA.ModTime().UnixNano()})
+	base.Record(knowledge.Access{Operation: "file_read", Path: docB, Status: "read", Partial: true, SHA256: "sha-b1", Size: infoB.Size(), Modified: infoB.ModTime().UnixNano()})
+
+	section := nativeKnowledgeSection(base)
+	if section.Status != report.StatusProvided {
+		t.Fatalf("status = %s, want provided", section.Status)
+	}
+	var data knowledgeMaterialData
+	if err := json.Unmarshal(section.Data, &data); err != nil {
+		t.Fatal(err)
+	}
+	if data.Summary.TotalAccesses != 5 || data.Summary.ReadCount != 3 || data.Summary.SearchCount != 1 || data.Summary.FindCount != 1 || data.Summary.FailureCount != 0 {
+		t.Fatalf("unexpected summary: %+v", data.Summary)
+	}
+	if len(data.Failures) != 0 || len(data.Documents) != 2 {
+		t.Fatalf("unexpected documents/failures: %+v", data)
+	}
+	if data.Documents[0].Path != "rules.md" || data.Documents[0].ReadCount != 2 || data.Documents[0].Partial || data.Documents[0].SHA256 != "sha-a2" {
+		t.Fatalf("unexpected doc[0]: %+v", data.Documents[0])
+	}
+	if data.Documents[1].Path != "sub/guide.md" || data.Documents[1].ReadCount != 1 || !data.Documents[1].Partial {
+		t.Fatalf("unexpected doc[1]: %+v", data.Documents[1])
 	}
 }

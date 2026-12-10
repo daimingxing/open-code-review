@@ -83,11 +83,13 @@ func runHTMLReport(cmd *cobra.Command, opts reportOptions) error {
 	}
 
 	materials := make([]report.Material, 0, len(opts.inputs))
+	totalInputBytes := 0
 	for _, path := range opts.inputs {
 		data, err := readReportMaterialInput(path)
 		if err != nil {
 			return err
 		}
+		totalInputBytes += len(data)
 		material, err := report.DecodeMaterial(data)
 		if err != nil {
 			return err
@@ -144,6 +146,10 @@ func runHTMLReport(cmd *cobra.Command, opts reportOptions) error {
 				return fmt.Errorf("HTML file %q already exists", abs)
 			}
 		}
+	}
+
+	if report.ShouldUseHybridMode(materials, totalInputBytes) {
+		return runHybridHTMLReport(cmd, rt, materials, totalInputBytes, target, automatic, opts.generatedAt)
 	}
 
 	draft := &tool.HTMLDraft{}
@@ -437,4 +443,68 @@ func readReportMaterialInput(path string) ([]byte, error) {
 		return nil, fmt.Errorf("report material exceeds %d bytes", report.MaxMaterialJSONBytes)
 	}
 	return data, nil
+}
+
+func runHybridHTMLReport(cmd *cobra.Command, rt *llmRuntime, materials []report.Material, totalInputBytes int, target string, automatic bool, generatedAt func() time.Time) error {
+	totalFindings := 0
+	for _, m := range materials {
+		totalFindings += len(m.Findings)
+	}
+	fmt.Fprintf(cmd.ErrOrStderr(),
+		"[ocr] Large report material detected (%d findings, %.2f MiB); generating AI executive summary and rendering deterministic HTML...\n",
+		totalFindings, float64(totalInputBytes)/(1024*1024),
+	)
+
+	sysPrompt, userPrompt, err := report.BuildHybridAnalysisPrompt(materials)
+	if err != nil {
+		return err
+	}
+
+	started := time.Now()
+	resp, runErr := rt.Client.CompletionsWithCtx(cmd.Context(), llm.ChatRequest{
+		Model: rt.Model,
+		Messages: []llm.Message{
+			llm.NewTextMessage("system", sysPrompt),
+			llm.NewTextMessage("user", userPrompt),
+		},
+	})
+	elapsed := time.Since(started)
+	if runErr != nil {
+		return fmt.Errorf("generate report HTML failed: %s", reportLoopErrorDiagnostic(runErr))
+	}
+
+	raw := strings.TrimSpace(resp.Content())
+	analysis, parseErr := report.ParseHybridAnalysis(raw)
+	if parseErr != nil {
+		fmt.Fprintf(cmd.ErrOrStderr(), "[ocr] WARNING: could not parse structured AI summary (%v); falling back to plain executive summary\n", parseErr)
+		analysis = report.HybridAnalysis{ExecutiveSummary: raw}
+	}
+
+	now := time.Now()
+	if generatedAt != nil {
+		now = generatedAt()
+	}
+	htmlDocument, err := report.RenderHybridHTML(materials, analysis, now)
+	if err != nil {
+		return fmt.Errorf("render hybrid HTML report: %w", err)
+	}
+
+	if resp.Usage != nil {
+		fmt.Fprintf(cmd.ErrOrStderr(),
+			"phase=html_generation mode=hybrid elapsed=%s input_tokens=%d output_tokens=%d usage=reported\n",
+			elapsed.Round(time.Millisecond), resp.Usage.PromptTokens, resp.Usage.CompletionTokens,
+		)
+	} else {
+		fmt.Fprintf(cmd.ErrOrStderr(),
+			"phase=html_generation mode=hybrid elapsed=%s input_tokens=unavailable output_tokens=unavailable usage=not_recorded\n",
+			elapsed.Round(time.Millisecond),
+		)
+	}
+
+	saved, err := report.DeliverHTML(target, automatic, htmlDocument)
+	if err != nil {
+		return err
+	}
+	fmt.Fprintf(cmd.OutOrStdout(), "HTML report saved: %s\n", saved)
+	return nil
 }

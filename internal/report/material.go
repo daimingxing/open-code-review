@@ -21,7 +21,7 @@ import (
 
 const MaterialSchemaVersion = "1"
 
-const MaxMaterialJSONBytes = 1 << 20
+const MaxMaterialJSONBytes = 20 << 20
 
 func DecodeMaterial(data []byte) (Material, error) {
 	if len(data) == 0 || len(data) > MaxMaterialJSONBytes {

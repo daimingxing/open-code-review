@@ -55,15 +55,11 @@ func TestKnowledgeMaterialSurvivesBudgetStop(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var evidence struct {
-		Accesses []struct {
-			StartLine int `json:"start_line"`
-		} `json:"accesses"`
-	}
+	var evidence knowledgeMaterialData
 	if err := json.Unmarshal(material.Sections.KnowledgeSources.Data, &evidence); err != nil {
 		t.Fatal(err)
 	}
-	if material.Sections.KnowledgeSources.Status != report.StatusProvided || len(evidence.Accesses) != 1 || evidence.Accesses[0].StartLine != 2 || rounds.Load() != 2 {
+	if material.Sections.KnowledgeSources.Status != report.StatusProvided || len(evidence.Documents) != 1 || evidence.Documents[0].Path != "contract.md" || !evidence.Documents[0].Partial || rounds.Load() != 2 {
 		t.Fatalf("partial evidence missing or loop did not stop: %+v rounds=%d", material.Sections.KnowledgeSources, rounds.Load())
 	}
 }
